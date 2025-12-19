@@ -1,0 +1,126 @@
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+-- // Configuration \\ --
+local SelectedIsland = ""
+local FlySpeed = 250 -- ความเร็วในการลอยไปเกาะ
+local player = game.Players.LocalPlayer
+
+-- // ข้อมูลเกาะ (พิกัด CFrame) \\ --
+local Islands = {
+    ["Starter Island"] = CFrame.new(1059, 15, 1545),
+    ["Jungle"] = CFrame.new(-1610, 36, 147),
+    ["Pirate Village"] = CFrame.new(-1141, 4, 3826),
+    ["Desert"] = CFrame.new(894, 6, 4371),
+    ["Frozen Village"] = CFrame.new(1123, 6, -1145),
+    ["Marineford"] = CFrame.new(-2440, 72, 3215),
+    ["Skypia"] = CFrame.new(-4842, 715, -2630),
+    ["Prison"] = CFrame.new(4862, 5, 735),
+    ["Magma Village"] = CFrame.new(-5245, 12, 8540)
+}
+
+-- // ฟังก์ชันลอยไป (Tween) ป้องกันตกน้ำ \\ --
+function TweenTo(targetCFrame)
+    local char = player.Character
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        local root = char.HumanoidRootPart
+        local dist = (targetCFrame.p - root.Position).Magnitude
+        local tweenInfo = TweenInfo.new(dist / FlySpeed, Enum.EasingStyle.Linear)
+        
+        -- ยกตัวละครขึ้นเล็กน้อยก่อนบินเพื่อไม่ให้ติดขอบหรือตกน้ำ
+        root.CFrame = root.CFrame * CFrame.new(0, 50, 0) 
+        
+        local tween = game:GetService("TweenService"):Create(root, tweenInfo, {CFrame = targetCFrame})
+        tween:Play()
+        return tween
+    end
+end
+
+-- // UI Window \\ --
+local Window = Rayfield:CreateWindow({
+   Name = "Gemini Hub | Pro Edition",
+   LoadingTitle = "Loading Systems...",
+   ConfigurationSaving = {Enabled = false}
+})
+
+-- // Tab: Teleport (ระบบลอยไปเกาะ) \\ --
+local TeleportTab = Window:CreateTab("Island Fly", 4483362458)
+
+local IslandNames = {}
+for name, _ in pairs(Islands) do table.insert(IslandNames, name) end
+
+TeleportTab:CreateDropdown({
+   Name = "Select Island",
+   Options = IslandNames,
+   CurrentOption = "",
+   Callback = function(Option)
+      SelectedIsland = Option[1]
+   end,
+})
+
+TeleportTab:CreateButton({
+   Name = "Fly to Island (ป้องกันตกน้ำ)",
+   Callback = function()
+      if SelectedIsland ~= "" and Islands[SelectedIsland] then
+          Rayfield:Notify({Title = "Flying...", Content = "กำลังลอยไปที่ " .. SelectedIsland, Duration = 3})
+          TweenTo(Islands[SelectedIsland])
+      else
+          Rayfield:Notify({Title = "Error", Content = "กรุณาเลือกเกาะก่อน", Duration = 3})
+      end
+   end,
+})
+
+-- // Tab: Fruit Tracker (ระบบดูผลไม้เกิด) \\ --
+local FruitTab = Window:CreateTab("Fruit Tracker", 4483362458)
+
+FruitTab:CreateSection("Fruit Radar")
+
+local FruitLabel = FruitTab:CreateLabel("Searching for Fruits...")
+
+-- Loop ตรวจสอบผลปีศาจใน Map
+spawn(function()
+    while task.wait(1) do
+        local found = false
+        for _, v in pairs(game.Workspace:GetChildren()) do
+            -- เช็คว่าเป็นไอเทมผลไม้ (Tool ที่มีคำว่า Fruit)
+            if v:IsA("Tool") and (v.Name:find("Fruit") or v:FindFirstChild("Handle")) then
+                local handle = v:FindFirstChild("Handle")
+                if handle then
+                    local dist = math.floor((player.Character.HumanoidRootPart.Position - handle.Position).Magnitude)
+                    FruitLabel:Set("Found: " .. v.Name .. " | Distance: " .. tostring(dist) .. " m.")
+                    found = true
+                    break
+                end
+            end
+        end
+        if not found then
+            FruitLabel:Set("No Fruits Spawned in Map")
+        end
+    end
+end)
+
+FruitTab:CreateButton({
+   Name = "Teleport to Fruit (วาร์ปไปหาผลไม้)",
+   Callback = function()
+        for _, v in pairs(game.Workspace:GetChildren()) do
+            if v:IsA("Tool") and (v.Name:find("Fruit") or v:FindFirstChild("Handle")) then
+                local handle = v:FindFirstChild("Handle")
+                if handle then
+                    player.Character.HumanoidRootPart.CFrame = handle.CFrame
+                    return
+                end
+            end
+        end
+        Rayfield:Notify({Title = "Not Found", Content = "ไม่พบผลไม้ในขณะนี้", Duration = 3})
+   end,
+})
+
+-- // ระบบ Noclip อัตโนมัติขณะบิน \\ --
+game:GetService("RunService").Stepped:Connect(function()
+    if player.Character then
+        for _, v in pairs(player.Character:GetChildren()) do
+            if v:IsA("BasePart") then v.CanCollide = false end
+        end
+    end
+end)
+
+Rayfield:Notify({Title = "Ready", Content = "สคริปต์พร้อมทำงาน!", Duration = 3})
